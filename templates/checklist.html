@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Auditoria #{{ audit.id }} — {{ audit.company_name }}{% endblock %}
+
+{% block content %}
+<!-- CABEÇALHO -->
+<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+    <div>
+        <h1 style="font-size:1.2rem; font-weight:800; color:#1F3864;">
+            Auditoria #{{ audit.id }} — {{ audit.company_name }}
+        </h1>
+        <p style="color:#718096; font-size:0.82rem;">Auditor: {{ audit.auditor_name }} | Iniciada em {{ audit.created_at[:10] }}</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="/audit/{{ audit.id }}/summary" class="btn btn-outline btn-sm">📊 Ver Resumo</a>
+        <form method="POST" action="/audit/{{ audit.id }}/finish" style="display:inline;">
+            <button type="submit" class="btn btn-success btn-sm"
+                onclick="return confirm('Finalizar auditoria? Esta ação não pode ser desfeita.')">
+                ✅ Finalizar
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- PROGRESSO -->
+<div class="card" style="padding:16px 24px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:0.82rem; font-weight:600; color:#4a5568;">Progresso da auditoria</span>
+        <span id="progress-text" style="font-size:0.82rem; font-weight:700; color:#2E75B6;">
+            {{ answered }}/{{ total }} controles ({{ progress }}%)
+        </span>
+    </div>
+    <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progress-bar" style="width:{{ progress }}%;"></div>
+    </div>
+</div>
+
+<!-- NOTIFICAÇÃO DE SALVAMENTO -->
+<div id="save-notice" style="display:none;" class="alert alert-success">
+    ✅ Resposta salva automaticamente
+</div>
+
+<!-- CONTROLES POR CATEGORIA -->
+{% for category in categories %}
+<div class="card">
+    <div class="card-title">
+        {% if category.id == 'A5' %}🏢{% elif category.id == 'A6' %}👥{% elif category.id == 'A7' %}🔒{% else %}💻{% endif %}
+        {{ category.name }}
+        <span style="float:right; font-size:0.75rem; font-weight:400; color:#718096;">
+            {{ category.controls|length }} controles
+        </span>
+    </div>
+
+    {% for control in category.controls %}
+    {% set resp = responses_map.get(control.id) %}
+    <div class="control-item" id="ctrl-{{ control.id }}"
+         style="border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-bottom:10px;
+                {% if resp %}border-left: 4px solid
+                    {% if resp.status == 'conforme' %}#38a169
+                    {% elif resp.status == 'parcialmente_conforme' %}#d69e2e
+                    {% elif resp.status == 'nao_conforme' %}#e53e3e
+                    {% else %}#a0aec0{% endif %};
+                {% endif %}">
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:280px;">
+                <div style="font-size:0.72rem; font-weight:700; color:#2E75B6; margin-bottom:4px;">{{ control.id }}</div>
+                <div style="font-size:0.88rem; font-weight:600; color:#1a202c; margin-bottom:6px;">{{ control.name }}</div>
+                <div style="font-size:0.8rem; color:#718096; line-height:1.5;">{{ control.description }}</div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:6px; min-width:200px;">
+                <!-- STATUS -->
+                <select class="status-select" data-control-id="{{ control.id }}"
+                        data-control-name="{{ control.name }}" data-category="{{ category.name }}"
+                        style="font-size:0.8rem; padding:7px 10px;">
+                    <option value="">— Avaliar —</option>
+                    <option value="conforme" {% if resp and resp.status == 'conforme' %}selected{% endif %}>✅ Conforme</option>
+                    <option value="parcialmente_conforme" {% if resp and resp.status == 'parcialmente_conforme' %}selected{% endif %}>⚠️ Parcialmente conforme</option>
+                    <option value="nao_conforme" {% if resp and resp.status == 'nao_conforme' %}selected{% endif %}>❌ Não conforme</option>
+                    <option value="nao_aplicavel" {% if resp and resp.status == 'nao_aplicavel' %}selected{% endif %}>➖ Não aplicável</option>
+                </select>
+
+                <!-- EVIDÊNCIAS -->
+                <input type="text" class="evidence-input" data-control-id="{{ control.id }}"
+                       placeholder="Evidência (doc, registro...)"
+                       value="{{ resp.evidence if resp and resp.evidence else '' }}"
+                       style="font-size:0.78rem;">
+
+                <!-- OBSERVAÇÃO -->
+                <input type="text" class="observation-input" data-control-id="{{ control.id }}"
+                       placeholder="Observação ou achado"
+                       value="{{ resp.observation if resp and resp.observation else '' }}"
+                       style="font-size:0.78rem;">
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+
+<script>
+const AUDIT_ID = {{ audit.id }};
+let saveTimer = {};
+
+function showSaved() {
+    const el = document.getElementById('save-notice');
+    el.style.display = 'block';
+    setTimeout(() => el.style.display = 'none', 2000);
+}
+
+function saveControl(controlId) {
+    const item = document.getElementById(`ctrl-${controlId}`);
+    const statusEl = item.querySelector('.status-select');
+    const evidenceEl = item.querySelector('.evidence-input');
+    const observationEl = item.querySelector('.observation-input');
+
+    const status = statusEl.value;
+    if (!status) return;
+
+    fetch(`/audit/${AUDIT_ID}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            control_id: statusEl.dataset.controlId,
+            control_name: statusEl.dataset.controlName,
+            category: statusEl.dataset.category,
+            status: status,
+            evidence: evidenceEl.value,
+            observation: observationEl.value
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            // Atualiza borda
+            const colors = {
+                'conforme': '#38a169',
+                'parcialmente_conforme': '#d69e2e',
+                'nao_conforme': '#e53e3e',
+                'nao_aplicavel': '#a0aec0'
+            };
+            item.style.borderLeft = `4px solid ${colors[status] || '#e2e8f0'}`;
+
+            // Atualiza progresso
+            document.getElementById('progress-bar').style.width = data.progress + '%';
+            document.getElementById('progress-text').textContent =
+                `${data.answered}/{{ total }} controles (${data.progress}%)`;
+
+            showSaved();
+        }
+    });
+}
+
+// Salvar ao mudar status
+document.querySelectorAll('.status-select').forEach(el => {
+    el.addEventListener('change', () => saveControl(el.dataset.controlId));
+});
+
+// Salvar evidência e observação com debounce
+['evidence-input', 'observation-input'].forEach(cls => {
+    document.querySelectorAll('.' + cls).forEach(el => {
+        el.addEventListener('input', () => {
+            const id = el.dataset.controlId;
+            clearTimeout(saveTimer[id]);
+            saveTimer[id] = setTimeout(() => saveControl(id), 800);
+        });
+    });
+});
+</script>
+{% endblock %}

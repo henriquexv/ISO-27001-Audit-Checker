@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Resumo — Auditoria #{{ audit.id }}{% endblock %}
+
+{% block content %}
+<!-- CABEÇALHO -->
+<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+    <div>
+        <h1 style="font-size:1.3rem; font-weight:800; color:#1F3864;">
+            📊 Resumo da Auditoria #{{ audit.id }}
+        </h1>
+        <p style="color:#718096; font-size:0.82rem;">
+            {{ audit.company_name }} | Auditor: {{ audit.auditor_name }}
+        </p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="/audit/{{ audit.id }}" class="btn btn-outline btn-sm">← Voltar ao Checklist</a>
+        <a href="/audit/{{ audit.id }}/export/excel" class="btn btn-success btn-sm">📥 Exportar Excel</a>
+        <a href="/audit/{{ audit.id }}/export/pdf" class="btn btn-danger btn-sm">📄 Exportar PDF</a>
+    </div>
+</div>
+
+{% if summary %}
+
+<!-- CONFORMIDADE GERAL -->
+<div class="card" style="text-align:center; padding:32px;">
+    {% set conf = summary.conformidade_geral %}
+    {% if conf >= 75 %}
+        {% set color = '#38a169' %}{% set label = 'Nível Satisfatório' %}
+    {% elif conf >= 50 %}
+        {% set color = '#d69e2e' %}{% set label = 'Nível em Desenvolvimento' %}
+    {% else %}
+        {% set color = '#e53e3e' %}{% set label = 'Nível Crítico' %}
+    {% endif %}
+    <div style="font-size:3.5rem; font-weight:900; color:{{ color }};">{{ conf }}%</div>
+    <div style="font-size:1rem; font-weight:600; color:#4a5568; margin-top:4px;">Conformidade Geral</div>
+    <div style="font-size:0.82rem; color:{{ color }}; font-weight:700; margin-top:4px;">{{ label }}</div>
+</div>
+
+<!-- ESTATÍSTICAS -->
+<div class="stat-grid" style="margin-bottom:20px;">
+    <div class="stat-box">
+        <div class="stat-number">{{ summary.total }}</div>
+        <div class="stat-label">Controles avaliados</div>
+    </div>
+    <div class="stat-box" style="border-top:3px solid #38a169;">
+        <div class="stat-number" style="color:#38a169;">{{ summary.status_counts.get('conforme', 0) }}</div>
+        <div class="stat-label">Conformes</div>
+    </div>
+    <div class="stat-box" style="border-top:3px solid #d69e2e;">
+        <div class="stat-number" style="color:#d69e2e;">{{ summary.status_counts.get('parcialmente_conforme', 0) }}</div>
+        <div class="stat-label">Parcialmente conformes</div>
+    </div>
+    <div class="stat-box" style="border-top:3px solid #e53e3e;">
+        <div class="stat-number" style="color:#e53e3e;">{{ summary.status_counts.get('nao_conforme', 0) }}</div>
+        <div class="stat-label">Não conformes</div>
+    </div>
+    <div class="stat-box" style="border-top:3px solid #a0aec0;">
+        <div class="stat-number" style="color:#a0aec0;">{{ summary.status_counts.get('nao_aplicavel', 0) }}</div>
+        <div class="stat-label">Não aplicáveis</div>
+    </div>
+</div>
+
+<!-- RESULTADO POR CATEGORIA -->
+<div class="card">
+    <div class="card-title">📂 Resultado por Categoria</div>
+    {% for cat, data in summary.by_category.items() %}
+    {% set pct = data.conformidade %}
+    {% if pct >= 75 %}{% set bar_color = '#38a169' %}
+    {% elif pct >= 50 %}{% set bar_color = '#d69e2e' %}
+    {% else %}{% set bar_color = '#e53e3e' %}{% endif %}
+    <div style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <span style="font-size:0.85rem; font-weight:600;">{{ cat }}</span>
+            <span style="font-size:0.85rem; font-weight:700; color:{{ bar_color }};">{{ pct }}%</span>
+        </div>
+        <div class="progress-bar-wrap">
+            <div style="height:100%; border-radius:999px; background:{{ bar_color }}; width:{{ pct }}%;"></div>
+        </div>
+        <div style="font-size:0.72rem; color:#718096; margin-top:3px;">
+            ✅ {{ data.get('conforme', 0) }} conformes &nbsp;|&nbsp;
+            ⚠️ {{ data.get('parcialmente_conforme', 0) }} parciais &nbsp;|&nbsp;
+            ❌ {{ data.get('nao_conforme', 0) }} não conformes &nbsp;|&nbsp;
+            ➖ {{ data.get('nao_aplicavel', 0) }} N/A
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- NÃO CONFORMIDADES -->
+<div class="card">
+    <div class="card-title" style="color:#c53030;">❌ Não Conformidades Identificadas</div>
+    {% set nc_list = summary.nc_criticas %}
+    {% if nc_list %}
+    <table>
+        <thead>
+            <tr>
+                <th style="width:80px;">Controle</th>
+                <th>Nome</th>
+                <th>Categoria</th>
+                <th>Observação</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for nc in nc_list %}
+            <tr>
+                <td><strong style="color:#e53e3e;">{{ nc.control_id }}</strong></td>
+                <td>{{ nc.control_name }}</td>
+                <td><span style="font-size:0.75rem; color:#718096;">{{ nc.category }}</span></td>
+                <td style="font-size:0.8rem;">{{ nc.observation or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="alert alert-success">✅ Nenhuma não conformidade identificada.</div>
+    {% endif %}
+</div>
+
+<!-- DETALHAMENTO COMPLETO -->
+<div class="card">
+    <div class="card-title">📋 Todos os Controles Avaliados</div>
+    {% if responses %}
+    <table>
+        <thead>
+            <tr>
+                <th style="width:80px;">Controle</th>
+                <th>Nome</th>
+                <th>Categoria</th>
+                <th style="width:160px;">Status</th>
+                <th>Evidência</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in responses %}
+            <tr>
+                <td><strong>{{ r.control_id }}</strong></td>
+                <td style="font-size:0.82rem;">{{ r.control_name }}</td>
+                <td style="font-size:0.75rem; color:#718096;">{{ r.category }}</td>
+                <td>
+                    {% if r.status == 'conforme' %}
+                        <span class="badge badge-conforme">✅ Conforme</span>
+                    {% elif r.status == 'parcialmente_conforme' %}
+                        <span class="badge badge-parcialmente">⚠️ Parcial</span>
+                    {% elif r.status == 'nao_conforme' %}
+                        <span class="badge badge-nao-conforme">❌ Não conforme</span>
+                    {% else %}
+                        <span class="badge badge-nao-aplicavel">➖ N/A</span>
+                    {% endif %}
+                </td>
+                <td style="font-size:0.78rem; color:#718096;">{{ r.evidence or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="alert alert-warning">⚠️ Nenhum controle foi avaliado ainda.</div>
+    {% endif %}
+</div>
+
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="icon">📋</div>
+        <p>Nenhum controle avaliado ainda.</p>
+        <a href="/audit/{{ audit.id }}" class="btn btn-primary" style="margin-top:12px;">Iniciar avaliação</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

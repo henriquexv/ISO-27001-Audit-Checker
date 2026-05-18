@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — ISO 27001 Audit Checker{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+    <div>
+        <h1 style="font-size:1.4rem; font-weight:800; color:#1F3864;">Dashboard de Auditorias</h1>
+        <p style="color:#718096; font-size:0.85rem; margin-top:4px;">ISO/IEC 27001:2022 — Gestão de Auditorias</p>
+    </div>
+    <a href="/new" class="btn btn-primary">+ Nova Auditoria</a>
+</div>
+
+{% if audits %}
+<div class="card">
+    <div class="card-title">📋 Auditorias Registradas</div>
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Empresa</th>
+                <th>Auditor</th>
+                <th>Escopo</th>
+                <th>Data</th>
+                <th>Status</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for audit in audits %}
+            <tr>
+                <td><strong>#{{ audit.id }}</strong></td>
+                <td>{{ audit.company_name }}</td>
+                <td>{{ audit.auditor_name }}</td>
+                <td style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    {{ audit.scope or '—' }}
+                </td>
+                <td>{{ audit.created_at[:10] }}</td>
+                <td>
+                    {% if audit.status == 'concluida' %}
+                        <span class="badge badge-concluida">✅ Concluída</span>
+                    {% else %}
+                        <span class="badge badge-andamento">🔄 Em andamento</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="/audit/{{ audit.id }}" class="btn btn-outline btn-sm">Continuar</a>
+                    <a href="/audit/{{ audit.id }}/summary" class="btn btn-primary btn-sm">Resumo</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="icon">🔍</div>
+        <p style="font-weight:600; color:#4a5568;">Nenhuma auditoria encontrada</p>
+        <p style="font-size:0.82rem; margin:8px 0 20px;">Crie sua primeira auditoria para começar</p>
+        <a href="/new" class="btn btn-primary">Criar primeira auditoria</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

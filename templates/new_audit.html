@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Nova Auditoria — ISO 27001 Audit Checker{% endblock %}
+
+{% block content %}
+<div style="max-width:600px; margin:0 auto;">
+    <h1 style="font-size:1.3rem; font-weight:800; color:#1F3864; margin-bottom:6px;">Nova Auditoria</h1>
+    <p style="color:#718096; font-size:0.85rem; margin-bottom:24px;">Preencha os dados para iniciar a avaliação ISO 27001:2022</p>
+
+    <div class="card">
+        <div class="card-title">📋 Dados da Auditoria</div>
+        <form method="POST">
+            <div class="form-group">
+                <label>Empresa auditada *</label>
+                <input type="text" name="company_name" placeholder="Ex: TechNova Soluções Digitais Ltda" required>
+            </div>
+            <div class="form-group">
+                <label>Auditor responsável *</label>
+                <input type="text" name="auditor_name" placeholder="Ex: João Henrique" required>
+            </div>
+            <div class="form-group">
+                <label>Escopo da auditoria</label>
+                <textarea name="scope" rows="3" placeholder="Ex: Processos de gestão de acesso, backup, gestão de incidentes e segurança física da sede RJ"></textarea>
+            </div>
+            <div class="alert alert-info">
+                ℹ️ A auditoria cobre <strong>93 controles</strong> da ISO/IEC 27001:2022 distribuídos em 4 categorias. Você pode salvar e continuar depois.
+            </div>
+            <div style="display:flex; gap:12px;">
+                <button type="submit" class="btn btn-primary">▶ Iniciar Auditoria</button>
+                <a href="/" class="btn btn-outline">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
